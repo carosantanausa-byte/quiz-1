@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Evaluación Final – Módulo 1 (Bilingüe EN/ES)</title>
+<style>
+  /* 🎨 Paleta USA */
+  :root{
+    --usa-blue:#0A3161;
+    --usa-red:#B31942;
+    --usa-white:#FFFFFF;
+    --ink:#0f172a;
+    --muted:#64748b;
+    --ok:#16a34a;   /* verde correcto */
+    --bad:#dc2626;  /* rojo error */
+    --shadow: 0 10px 24px rgba(10,49,97,.12);
+  }
+  body{
+    font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;
+    background: var(--usa-white);
+    color: var(--ink);
+    margin:0; padding:16px;
+  }
+  .wrap{max-width:900px;margin:0 auto}
+  .header{
+    background: linear-gradient(90deg, var(--usa-blue), #113a78 60%, var(--usa-red));
+    color: var(--usa-white);
+    border-radius:16px;
+    padding:18px 18px 12px;
+    box-shadow: var(--shadow);
+  }
+  .header h1{margin:0 0 6px;font-size:22px;display:flex;align-items:center;gap:10px}
+  .badge{background:rgba(255,255,255,.15);padding:4px 8px;border-radius:999px;font-size:12px}
+  .sub{font-size:14px;opacity:.95}
+
+  .card{
+    background:#fff;border:1px solid #e5e7eb;border-radius:16px;
+    padding:16px 18px;margin:14px 0; box-shadow: var(--shadow);
+  }
+  .q-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .flag{font-size:20px}
+  .tag{font-size:12px;color:var(--muted);border:1px solid #e2e8f0;border-radius:8px;padding:2px 8px}
+
+  .btn{
+    border:1px solid var(--usa-blue);background:var(--usa-blue);
+    color:#fff;border-radius:12px;padding:10px 12px;cursor:pointer
+  }
+  .btn.secondary{background:#fff;color:var(--usa-blue)}
+  .btn:disabled{opacity:.6;cursor:not-allowed}
+
+  .speak{
+    border:1px solid #e2e8f0;background:#fff;border-radius:10px;
+    padding:6px 10px;cursor:pointer;font-size:13px
+  }
+  .speak:hover{border-color:var(--usa-blue)}
+
+  .opt{
+    display:flex;align-items:center;gap:10px;
+    border:1px solid #e5e7eb;background:#fff;border-radius:12px;
+    padding:10px 12px;margin:8px 0;cursor:pointer;transition:border-color .15s, background .15s
+  }
+  .opt:hover{border-color:#cbd5e1}
+  .opt.correct{border-color:var(--ok);background:rgba(22,163,74,.08)}
+  .opt.wrong{border-color:var(--bad);background:rgba(220,38,38,.08)}
+
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .pill{padding:6px 10px;border-radius:999px;background:#f8fafc;border:1px solid #e2e8f0;color:#0f172a;font-size:12px}
+  .score{font-weight:700}
+  .final{font-size:18px;font-weight:800;margin-top:8px}
+  .approved{color:var(--ok)}
+  .failed{color:var(--bad)}
+  .hint{font-size:13px;color:#166534}
+  .sep{height:1px;background:#e5e7eb;margin:12px 0}
+  .q-es{color:#475569;font-size:14px;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Encabezado USA -->
+  <div class="header">
+    <h1>🇺🇸 Evaluación Final – Módulo 1</h1>
+    <div class="row" style="gap:8px">
+      <div class="badge">Bilingüe EN/ES</div>
+      <div class="badge">🔊 Audio en inglés (preguntas y opciones)</div>
+      <div class="badge">✅ Corrección inmediata</div>
+      <div class="badge">🏁 Approved ≥ 70%</div>
+    </div>
+    <p class="sub">
+      Contenidos: Abecedario y pronunciación · Pronombres personales (I/You/He/She/It/We/They) · Verbo <em>to be</em> ·
+      Saludos y conversación básica.
+    </p>
+  </div>
+
+  <div id="quiz"></div>
+
+  <div class="card" id="results" style="display:none;">
+    <div class="row">
+      <div class="score">Puntaje: <span id="scoreText">0/20</span></div>
+      <div class="pill" id="percentText">0%</div>
+    </div>
+    <div id="finalMsg" class="final"></div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <button class="btn" onclick="restart()">Reintentar</button>
+      <button class="btn secondary" onclick="window.scrollTo({top:0,behavior:'smooth'})">Volver arriba</button>
+    </div>
+  </div>
+
+  <div class="card" id="ttsWarn" style="display:none;">
+    ⚠️ Nota: Tu dispositivo no soporta <strong>speechSynthesis</strong>. Podrás hacer el quiz,
+    pero los botones 🔊 podrían no reproducir voz.
+  </div>
+</div>
+
+<script>
+/* =======================
+   CONFIGURACIÓN
+   ======================= */
+const PASS_THRESHOLD = 0.7; // 70% para aprobar (14/20)
+
+/* Formato por pregunta:
+   { q_en: "...", q_es: "...", opts: ["A","B","C","D"], correct: 0 }
+   - El botón 🔊 lee q_en y cada opción en inglés.
+*/
+const QUESTIONS = [
+  // Pronouns + to be
+  { q_en:"Complete: I ___ a student.", q_es:"Completa: Yo ___ un estudiante.", opts:["am","is","are","be"], correct:0 },
+  { q_en:"Complete: She ___ my friend.", q_es:"Completa: Ella ___ mi amiga.", opts:["is","am","are","be"], correct:0 },
+  { q_en:"Choose the pronoun: ___ is my friend. (Ana)", q_es:"Elige el pronombre: ___ es mi amiga. (Ana)", opts:["She","We","They","I"], correct:0 },
+  { q_en:"Choose the pronoun for a dog: ___ is brown.", q_es:"Elige el pronombre para un perro: ___ es marrón.", opts:["It","He","She","They"], correct:0 },
+  { q_en:"Complete: ___ are from Mexico.", q_es:"Completa: ___ son de México.", opts:["They","He","She","It"], correct:0 },
+  { q_en:"Choose the correct pronoun: ___ are happy. (my parents)", q_es:"Elige el pronombre correcto: ___ están felices. (mis padres)", opts:["They","We","He","She"], correct:0 },
+  { q_en:"Choose the pronoun for “Juan”: ___ is a student.", q_es:"Elige el pronombre para “Juan”: ___ es estudiante.", opts:["He","She","It","They"], correct:0 },
+  { q_en:"Choose the pronoun for “Ana and I”: ___ are friends.", q_es:"Elige el pronombre para “Ana y yo”: ___ somos amigos.", opts:["We","They","She","He"], correct:0 },
+  { q_en:"Choose the pronoun for “Carlos and Maria”: ___ are at home.", q_es:"Elige el pronombre para “Carlos y María”: ___ están en casa.", opts:["They","We","He","It"], correct:0 },
+  { q_en:"Choose the correct option: ___ is my teacher. (Mr. Smith)", q_es:"Elige la opción correcta: ___ es mi profesor. (Sr. Smith)", opts:["He","They","We","I"], correct:0 },
+
+  // To be forms / sentences
+  { q_en:"Choose the correct form: I ___ from Argentina.", q_es:"Elige la forma correcta: Yo ___ de Argentina.", opts:["am","is","are","be"], correct:0 },
+  { q_en:"Choose the correct form: They ___ at school.", q_es:"Elige la forma correcta: Ellos ___ en la escuela.", opts:["are","is","am","be"], correct:0 },
+  { q_en:"Choose the correct sentence.", q_es:"Elige la oración correcta.", opts:["She is my friend.","She are my friend.","She am my friend.","She be my friend."], correct:0 },
+  { q_en:"Choose the correct sentence.", q_es:"Elige la oración correcta.", opts:["They are from Mexico.","They is from Mexico.","They am from Mexico.","They be from Mexico."], correct:0 },
+  { q_en:"Choose the correct sentence.", q_es:"Elige la oración correcta.", opts:["I am a student.","I is a student.","I are a student.","I be a student."], correct:0 },
+
+  // Conversation basics
+  { q_en:"Best reply to: “What’s your name?”", q_es:"Mejor respuesta a: “¿Cómo te llamas?”", opts:["My name is Robert.","I’m fine, thanks.","Good night.","See you later."], correct:0 },
+  { q_en:"Best reply to: “How are you?”", q_es:"Mejor respuesta a: “¿Cómo estás?”", opts:["I’m fine, thank you.","My name is Ana.","I’m from Peru.","She is my friend."], correct:0 },
+  { q_en:"Best reply to: “Nice to meet you.”", q_es:"Mejor respuesta a: “Encantado de conocerte.”", opts:["Nice to meet you too.","Good morning.","How old are you?","Where are you from?"], correct:0 },
+
+  // Alphabet / quick checks
+  { q_en:"Listen and choose the letter you hear: B", q_es:"Escucha y elige la letra que oyes: B", opts:["B","D","V","P"], correct:0 }
+];
+
+/* =======================
+   UTILIDADES
+   ======================= */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+/* Preparamos preguntas y mezclamos opciones manteniendo la correcta */
+const prepared = shuffle(QUESTIONS).map(item=>{
+  const idx = item.opts.map((_,i)=>i);
+  const shuf = shuffle(idx);
+  const newOpts = shuf.map(i=>item.opts[i]);
+  const newCorrect = shuf.indexOf(item.correct);
+  return { q_en:item.q_en, q_es:item.q_es, opts:newOpts, correct:newCorrect, chosen:null };
+});
+
+let score = 0;
+let chosenVoice = null;
+
+/* =======================
+   TTS (Web Speech API)
+   ======================= */
+function initVoice(){
+  if(!('speechSynthesis' in window)) {
+    document.getElementById('ttsWarn').style.display='block';
+    return;
+  }
+  const pickVoice = ()=>{
+    const voices = window.speechSynthesis.getVoices();
+    if(!voices || voices.length===0) return;
+    chosenVoice = voices.find(v=>v.lang?.toLowerCase().includes('en-us'))
+               || voices.find(v=>v.lang?.toLowerCase().startsWith('en'))
+               || voices[0];
+  };
+  pickVoice();
+  window.speechSynthesis.onvoiceschanged = pickVoice;
+}
+function speak(text){
+  if(!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  if(chosenVoice) u.voice = chosenVoice;
+  u.lang = chosenVoice?.lang || "en-US";
+  u.rate = 1.0; u.pitch = 1.0; u.volume = 1.0;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+/* =======================
+   RENDER
+   ======================= */
+function renderQuiz(){
+  const container = document.getElementById('quiz');
+  container.innerHTML = '';
+
+  prepared.forEach((item, qi)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const head = document.createElement('div');
+    head.className = 'q-head';
+    head.innerHTML = `
+      <span class="flag">🇺🇸</span>
+      <strong>Q${qi+1}.</strong>
+      <span class="tag">EN/ES · Tap 🔊 to listen (EN)</span>
+    `;
+    card.appendChild(head);
+
+    const qline = document.createElement('div');
+    qline.style.display='flex';
+    qline.style.alignItems='start';
+    qline.style.gap='8px';
+    qline.style.marginBottom='6px';
+    qline.innerHTML = `
+      <div style="flex:1">
+        <div>${item.q_en}</div>
+        <div class="q-es">${item.q_es}</div>
+      </div>
+      <button class="speak" aria-label="Play question" onclick="speak('${(item.q_en||'').replace(/'/g,\"\\\\'\")}')">🔊 Question</button>
+    `;
+    card.appendChild(qline);
+
+    const sep = document.createElement('div'); sep.className='sep'; card.appendChild(sep);
+
+    item.opts.forEach((opt, oi)=>{
+      const row = document.createElement('div');
+      row.className='opt';
+      row.setAttribute('role','button');
+      row.setAttribute('tabindex','0');
+      row.onclick = ()=>selectOption(qi,oi,row,card);
+      row.onkeypress = (e)=>{ if(e.key==='Enter') selectOption(qi,oi,row,card); };
+
+      const label = document.createElement('div');
+      label.style.flex='1';
+      label.textContent = opt;
+
+      const speakBtn = document.createElement('button');
+      speakBtn.className='speak';
+      speakBtn.textContent='🔊';
+      speakBtn.title='Play option';
+      speakBtn.onclick = (ev)=>{ ev.stopPropagation(); speak(opt); };
+
+      row.appendChild(label);
+      row.appendChild(speakBtn);
+      card.appendChild(row);
+    });
+
+    const foot = document.createElement('div');
+    foot.style.marginTop = '6px';
+    foot.innerHTML = `<span class="hint" id="hint-${qi}">Elige una opción.</span>`;
+    card.appendChild(foot);
+
+    container.appendChild(card);
+  });
+
+  const finish = document.createElement('div');
+  finish.className = 'card';
+  finish.innerHTML = `
+    <div class="row">
+      <div><strong>Cuando termines:</strong> toca <em>Ver resultados</em>.</div>
+      <div class="pill">Progreso: <span id="progressCount">0</span>/20</div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <button class="btn" onclick="showResults()">Ver resultados</button>
+      <button class="btn secondary" onclick="restart()">Reiniciar</button>
+    </div>
+  `;
+  container.appendChild(finish);
+}
+
+function lock(card){
+  card.querySelectorAll('.opt').forEach(o=>{
+    o.style.pointerEvents='none';
+    o.style.opacity='.96';
+  });
+}
+
+function selectOption(qi, oi, row, card){
+  const item = prepared[qi];
+  if(item.chosen !== null) return;
+  item.chosen = oi;
+
+  const correct = (oi === item.correct);
+  if(correct){ row.classList.add('correct'); score++; }
+  else{
+    row.classList.add('wrong');
+    const opts = card.querySelectorAll('.opt');
+    if(opts[item.correct]) opts[item.correct].classList.add('correct');
+  }
+  lock(card);
+  const done = prepared.filter(x=>x.chosen!==null).length;
+  document.getElementById('progressCount').textContent = String(done);
+
+  const hint = document.getElementById(`hint-${qi}`);
+  hint.textContent = correct ? "✔️ Correct!" : "❌ Incorrect. Keep going!";
+  hint.style.color = correct ? "var(--ok)" : "var(--bad)";
+}
+
+function showResults(){
+  const total = prepared.length;
+  const answered = prepared.filter(x=>x.chosen!==null).length;
+  if(answered < total){
+    alert(`Aún te faltan ${total-answered} pregunta(s).`);
+    return;
+  }
+  const pct = Math.round((score/total)*100);
+  document.getElementById('scoreText').textContent = `${score}/${total}`;
+  document.getElementById('percentText').textContent = `${pct}%`;
+
+  const msg = document.getElementById('finalMsg');
+  if(score/total >= PASS_THRESHOLD){
+    msg.innerHTML = `✅ <span class="approved">Approved</span> — ¡Excelente! Puedes continuar al siguiente módulo.`;
+  } else {
+    msg.innerHTML = `❌ <span class="failed">Failed</span> — Revisa las lecciones del módulo y vuelve a intentarlo.`;
+  }
+  document.getElementById('results').style.display='block';
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function restart(){ window.location.reload(); }
+
+/* Init */
+initVoice();
+renderQuiz();
+</script>
+</body>
+</html>
